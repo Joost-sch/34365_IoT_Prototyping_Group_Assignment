@@ -298,11 +298,12 @@ function Dashboard({ email }: { email: string }) {
         .gte("time_drank", week.range.start.toISOString())
         .lt("time_drank", week.range.end.toISOString())
         .order("time_drank", { ascending: false }),
+      // Face = the newest state the backend queued for the companion (a drink adds a row),
+      // not the companion's own report, which arrives one check-in later.
       supabase
-        .from("character_logs")
-        .select("pet_state, pet_mood, time_received")
-        .eq("device_id", characterId)
-        .order("time_received", { ascending: false })
+        .from("downlink_queue")
+        .select("pet_state, created_at")
+        .order("id", { ascending: false })
         .limit(1)
         .maybeSingle(),
       supabase
@@ -323,7 +324,8 @@ function Dashboard({ email }: { email: string }) {
 
     const logs = (waterResult.data ?? []) as WaterLog[];
     setWeekLogs(logs);
-    setPet(characterResult.data as CharacterLog | null);
+    const queued = characterResult.data as { pet_state: number; created_at: string } | null;
+    setPet(queued ? { pet_state: queued.pet_state, pet_mood: null, time_received: queued.created_at } : null);
     const todayFromLogs = logs
       .filter((log) => copenhagenDateKey(new Date(log.time_drank)) === todayKey)
       .reduce((sum, log) => sum + Number(log.water_drank), 0);

@@ -56,4 +56,13 @@ create policy dewdrop_admin_character_logs_select
   to authenticated
   using ((auth.jwt() ->> 'email') = 'dewdrop@gmail.com');
 
+-- 1 Dec: the face comes from the newest downlink_queue row (what the backend sent to the companion)
+grant select on public.downlink_queue to authenticated;
+
+create policy dewdrop_admin_downlink_queue_select
+  on public.downlink_queue
+  for select
+  to authenticated
+  using ((auth.jwt() ->> 'email') = 'dewdrop@gmail.com');
+
 commit;
