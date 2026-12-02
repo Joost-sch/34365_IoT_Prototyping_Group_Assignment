@@ -219,6 +219,7 @@ function Dashboard({ email }: { email: string }) {
   const [editingTarget, setEditingTarget] = useState(false);
   const [loading, setLoading] = useState(false);
   const [savingTarget, setSavingTarget] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [now, setNow] = useState(() => new Date());
@@ -404,6 +405,25 @@ function Dashboard({ email }: { email: string }) {
     await loadData();
   }
 
+  // Demo only: clears today's drinks for this bottle and sets the companion to sad (database function demo_reset)
+  async function handleDemoReset() {
+    if (!supabase || !selectedProfile) return;
+    if (!window.confirm("Reset today's drinks and set the companion to sad?")) return;
+
+    setResetting(true);
+    setError("");
+    setNotice("");
+    const { error: resetError } = await supabase.rpc("demo_reset", { p_device_id: deviceId });
+    setResetting(false);
+
+    if (resetError) {
+      setError(resetError.message);
+      return;
+    }
+    setNotice("Demo reset: today's drinks cleared, companion set to sad.");
+    await loadData();
+  }
+
   async function handleSignOut() {
     if (!supabase) return;
     const { error: signOutError } = await supabase.auth.signOut();
@@ -432,6 +452,11 @@ function Dashboard({ email }: { email: string }) {
         <Brand />
         <div className="account-actions">
           <span className="account-email">{email}</span>
+          {selectedProfile && (
+            <button className="text-button" disabled={resetting} onClick={handleDemoReset} type="button">
+              {resetting ? "Resetting…" : "Reset demo"}
+            </button>
+          )}
           <button className="text-button" onClick={handleSignOut} type="button">
             Sign out
           </button>
