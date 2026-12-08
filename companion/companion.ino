@@ -46,7 +46,6 @@
 
 #include <SPI.h>
 #include "epd1in54_V2.h"
-#include "imagedata.h"
 #include "dewdrop.h"
 #include <stdio.h>
 #include <rn2xx3.h>
