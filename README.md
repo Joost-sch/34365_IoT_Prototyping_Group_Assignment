@@ -1,63 +1,89 @@
-# 34365 IoT Prototyping — Group Assignment
+34365 IoT Prototyping — Group Assignment
 
-This repository contains the firmware, web application, and database setup for our IoT hydration tracking system. Below is a guide to where the code for each component is located in this branch.
+This repository contains the firmware, Progressive Web App (PWA), and backend infrastructure for our IoT hydration tracking system. Below is a guide to where the code for each component is located on the main branch.
 
----
+1. Water Bottle Holder
 
-## 1. Water Bottle Holder
+Firmware for the smart water bottle holder (load cell weight measurement and LoRaWAN uplink):
 
-Firmware for the smart water bottle holder (load cell, accelerometer, and LoRa transmission):
+bottle_loadcell/bottle_loadcell.ino — Main Arduino sketch for measuring bottle weight and transmitting hydration events.
 
-* **`bottle_loadcell/bottle_loadcell.ino`** — Arduino sketch for the load cell-based bottle weight measurement.
-* **`17112026_ProMini_AccWeightLoRaRecalibrate_v5/17112026_ProMini_AccWeightLoRaRecalibrate_v5.ino`** — Arduino Pro Mini firmware combining accelerometer, weight sensing, recalibration, and LoRa communication.
+2. Companion
 
----
+Firmware, e-paper display drivers, and image assets for the physical hydration companion ("Dewdrop"):
 
-## 2. Companion
+companion/companion.ino — Main Arduino sketch handling LoRaWAN communication and updating the companion's state on the e-paper display.
 
-Firmware and display assets for the e-paper hydration companion ("Dewdrop") and its LoRaWAN downlink communication:
+companion/dewdrop.h — Bitmap image assets for the Dewdrop character states.
 
-* **`epd1in54_V2_30_nov.ino`** (root directory) — Standalone e-paper sketch (alongside root driver/asset files `dewdrop.h`, `epd1in54_V2.cpp/.h`, `epdif.cpp/.h`, and `imagedata.cpp/.h`).
-* **`epd1in54_V2/`** — Complete 1.54" e-paper display sketch (`epd1in54_V2.ino`), display drivers, fonts, `dewdrop.h`, and LoRaWAN code in **`epd1in54_V2/loraWAN/loraWAN.ino`**.
-* **`character_epaper/`** — Character display sketch (`character_epaper.ino`) with supporting e-paper drivers, fonts, and image data.
-* **`character_downlink/character_downlink.ino`** — Firmware for handling LoRaWAN downlink messages to update the companion state.
-* **`dewdrop_code_for_simulation/`** — Simulation sketch (`dewdrop_code_for_simulation.ino`) and `dewdrop.h`.
-* **`invert_image_xbm_to_txt.py`** — Helper script for inverting/converting XBM image assets for the e-paper display.
+companion/epd1in54_V2.cpp & companion/epd1in54_V2.h — 1.54" e-paper display driver.
 
----
+companion/epdif.cpp & companion/epdif.h — Hardware interface layer for the e-paper display.
 
-## 3. PWA / Backend
+companion/invert_image_xbm_to_txt.py — Helper script for inverting and converting XBM image assets for the display.
 
-The Progressive Web App (React + TypeScript + Vite) is located in the **`app/`** directory, and the Supabase and TTN backend code in the **`backend/`** directory:
+3. PWA / Backend
 
-* **Frontend (PWA):**
-  * `app/src/App.tsx` — Main application UI and logic.
-  * `app/src/main.tsx` & `app/index.html` — Application entry points.
-  * `app/src/lib/time.ts` — Time and date helper utilities.
-  * `app/src/styles.css` — Application styling.
-  * `app/assets/` — Character mood icons (`happy.png`, `neutral.png`, `sad.png`, `Target.png`).
-* **Backend & Database (Supabase):**
-  * `app/migration.sql` — SQL schema and database migration script.
-  * `app/src/lib/supabase.ts` — Supabase client setup.
-  * `app/.env.example` — Template for required environment variables.
-* **Backend Logic (Supabase + TTN):**
-  * `backend/supabase/functions/ttn-uplink/index.ts` — Edge function called by the TTN webhook, stores every uplink in the `uplinks` table.
-  * `backend/supabase/functions/ttn-downlink/index.ts` — Edge function that queues the companion state as a downlink in TTN.
-  * `backend/sql/trg_sync_bottle_uplink.sql` — Trigger that logs a drink in `water_logs` from the bottle weight.
-  * `backend/sql/trg_sync_uplink_character.sql` — Trigger that logs the state reported by the companion in `character_logs`.
-  * `backend/sql/trg_queue_pet_state_after_drink.sql` — Trigger that raises the companion state after a drink.
-  * `backend/sql/trg_decay_pet_state_on_poll.sql` — Trigger that lowers the companion state after 20 minutes without a drink.
-  * `backend/sql/trg_send_pet_downlink.sql` — Trigger that sends a new companion state to the `ttn-downlink` edge function.
-  * `backend/sql/current_pet_state.sql` — Helper function returning the current companion state.
-  * `backend/sql/demo_reset.sql` — Function behind the dashboard reset button.
-  * `backend/ttn/bottle-uplink-formatter.js` — TTN payload formatter decoding the bottle uplink.
-* **Setup & Documentation:**
-  * `app/README.md` — Instructions for running and configuring the app.
-  * `app/appplan.md` — Application architecture and planning notes.
-  * `app/package.json` & `app/vite.config.ts` — Dependencies and build configuration.
+Progressive Web App (app/)
 
----
+The frontend application built with React, TypeScript, and Vite:
 
-## Additional Documentation
+Application Code:
 
-* **`docs/main.md`** — General project documentation.
+app/src/App.tsx — Main application UI and logic.
+
+app/src/main.tsx & app/index.html — Application entry points.
+
+app/src/lib/supabase.ts — Supabase client configuration.
+
+app/src/lib/time.ts — Time and date helper utilities.
+
+app/src/styles.css — Application styling.
+
+app/assets/ — Character mood and UI icons (happy.png, neutral.png, sad.png, Target.png).
+
+Setup & Configuration:
+
+app/README.md — Instructions for running and configuring the PWA.
+
+app/appplan.md — Application architecture and planning notes.
+
+app/migration.sql — Initial database schema migration.
+
+app/.env.example — Template for required environment variables.
+
+app/package.json & app/vite.config.ts — Dependencies and build configuration.
+
+Backend (backend/)
+
+Database logic, Supabase Edge Functions, and The Things Network (TTN) integration:
+
+SQL Views, Triggers & Utilities (backend/sql/):
+
+current_pet_state.sql — Query/view for the companion's current state.
+
+trg_sync_bottle_uplink.sql — Trigger to process incoming bottle uplink data.
+
+trg_sync_uplink_character.sql — Trigger to sync uplink data from the companion device.
+
+trg_queue_pet_state_after_drink.sql — Trigger to queue a companion state update after a drink event.
+
+trg_decay_pet_state_on_poll.sql — Trigger to handle companion state decay over time.
+
+trg_send_pet_downlink.sql — Trigger to dispatch downlink updates to the companion.
+
+demo_reset.sql — Utility script for resetting data during demos.
+
+Supabase Edge Functions (backend/supabase/functions/):
+
+ttn-uplink/index.ts — Webhook endpoint receiving uplinks from TTN.
+
+ttn-downlink/index.ts — Function for scheduling downlinks to TTN.
+
+TTN Payload Formatter (backend/ttn/):
+
+bottle-uplink-formatter.js — JavaScript payload decoder for bottle uplinks in The Things Network.
+
+Additional Documentation
+
+docs/main.md — General project documentation.
