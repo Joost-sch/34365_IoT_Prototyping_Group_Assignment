@@ -41,7 +41,7 @@
 #define DROP_X 48    // multiple of 8 (48 + 104 + 48 = 200, centred)
 #define DROP_Y 31
 
-#define UPLINK_INTERVAL_MS 60000UL   // 60 s til test; saet til 900000UL for 15 min
+#define UPLINK_INTERVAL_MS 30000UL   // 30 s for the 3 Dec demo; the product polls every 20 min (1200000UL)
 #define START_STATE 0               // face shown at power-up (0 sad, 1 neutral, 2 happy, 3 excited)
 
 #include <SPI.h>
@@ -247,27 +247,40 @@ int parseDownlink(String hex)
   return -1;
 }
 
+uint8_t txFails = 0;   // uplinks failed in a row; 3 -> join TTN again
+
 void sendUplinkAndCheckDownlink()
 {
-  byte payload[1];
-  payload[0] = readSensorPercent();
-
-  Serial.println(F("Sending uplink"));
-  TX_RETURN_TYPE result = myLora.txBytes(payload, 1);
+  // FPort 2 + the face shown now (00-03). The backend stores it in character_logs and runs the
+  // 20-minute step-down on every companion uplink. (txBytes() always sends on FPort 1.)
+  char hex[3];
+  sprintf(hex, "%02X", currentState < 0 ? 0 : currentState);
+  Serial.print(F("Sending uplink on FPort 2: "));
+  Serial.println(hex);
+  TX_RETURN_TYPE result = myLora.txCommand("mac tx uncnf 2 ", hex, false);
 
   switch (result)
   {
     case TX_FAIL:
       Serial.println(F("Uplink failed"));
+      if (++txFails >= 3)
+      {
+        Serial.println(F("3 failed uplinks in a row: joining TTN again"));
+        radioJoined = false;   // loop() retries initialize_radio() every UPLINK_INTERVAL_MS
+        txFails = 0;
+      }
       break;
 
     case TX_SUCCESS:
+      txFails = 0;
       Serial.println(F("Uplink sent, no downlink"));
       break;
 
     case TX_WITH_RX:
     {
+      txFails = 0;
       String rx = myLora.getRx();
+      myLora.sendRawCommand(F("mac set adr off")); // the RN2483 turns ADR back on after a downlink; TTN's ADR request then breaks the next uplink (seen 12 + 19 Nov)
       Serial.print(F("Downlink: "));
       Serial.println(rx);
 
