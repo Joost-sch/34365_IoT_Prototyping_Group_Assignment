@@ -10,75 +10,62 @@
 #include <SoftwareSerial.h>
 #include <HX711.h>
 
-// =========================================================================
 // PIN DEFINITIONS & HARDWARE SETTINGS
-// =========================================================================
-const int mpuIntPin = 2;          // MPU-6500 INT pin (ATmega328P INT0)
-const int hx711DoutPin = 5;       // HX711 DT (data out)
-const int hx711SckPin = 6;        // HX711 SCK (clock, also power-down)
-const int loraRxPin = 10;         // Connect to RN2483A TX
-const int loraTxPin = 11;         // Connect to RN2483A RX
-const int loraResetPin = 9;       // Connect to RN2483A RST
-const int ledPin = 13;            // On-board LED: boot progress codes (see DEBUG below)
+
+const int mpuIntPin = 2;          
+const int hx711DoutPin = 5;       
+const int hx711SckPin = 6;        
+const int loraRxPin = 10;        
+const int loraTxPin = 11;         
+const int loraResetPin = 9;       
+const int ledPin = 13;            
 
 const uint8_t MPU6500_ADDR = 0x68;
 SoftwareSerial loraSerial(loraRxPin, loraTxPin);
 HX711 scale;
 
-// =========================================================================
-// LOAD CELL CALIBRATION (3 kg bar via HX711, gain 128)
-// Set CALIBRATION_MODE to 1, upload, follow the Serial Monitor (115200 baud),
-// copy the two printed numbers below, set CALIBRATION_MODE back to 0 and upload again.
-// =========================================================================
 #define CALIBRATION_MODE 0
 #define DEBUG_UPLINK 0  // 1 = status uplink on FPort 3 at boot and after every weighing (testing); 0 for the demo
 #define LORA_SLEEP 0    // 0 for the demo (3 Dec): RN2483 stays idle (~2.8 mA more), so no wake-up step before each uplink.
-                        // With 1, only 2 of 8 sessions got their uplink after a wake through (3 Dec, 08:04-08:28).
-const long LOADCELL_ZERO_OFFSET = 365891;    // raw with the EMPTY BOTTLE (lid on) in the holder, so readings = water only.
-                                             // Average of 4 weighings 1 Dec 2026 09:52-09:54: 368043 / 364701 / 365656 / 365165.
-                                             // Old zero 252196 = empty holder, no bottle (30 Nov); the bottle is ~174 g on it.
-const float LOADCELL_COUNTS_PER_G = 652.15;  // calibrated 30 Nov 2026: glass + water, 496 g on a kitchen scale (~0.91 mV/V)
+                        
+const long LOADCELL_ZERO_OFFSET = 365891;    
+                                             
+                                             
+const float LOADCELL_COUNTS_PER_G = 652.15;  
 
-// =========================================================================
 // TTN OTAA CREDENTIALS (Must be MSB format from TTN Console)
-// =========================================================================
+
 const char* DEV_EUI = "0004A30B010680BA";                 // 16 hex chars
 const char* APP_EUI = "B2D337899DD08D35";                 // 16 hex chars
 const char* APP_KEY = "905553992010C7E2BC23D9E5BA90DBEC"; // 32 hex chars
 
-// =========================================================================
 // THRESHOLDS & TIMING CONSTANTS
-// =========================================================================
-const uint8_t WOM_THRESHOLD = 10;            // Wake sensitivity (4mg per LSB)
-const float STILLNESS_THRESHOLD_G = 0.05;    // Max accel variance (g) to be considered "on table"
-const uint32_t STILLNESS_REQUIRED_MS = 5000; // Bottle must be still for 2s before weighing
-const uint32_t MEASURE_DURATION = 10000;     // 10-second weight measurement window
-const float NOISE_DEADBAND_G = 5.0;          // Ignore shifts smaller than 5g
-const float EMPTY_THRESHOLD_G = 15.0;        // Weights <= 15g are considered ~0.0g (empty)
-const float REFILL_THRESHOLD_G = 25.0;       // Weight jump >= 25g triggers auto-recalibration
-const float BOTTLE_OUT_G = -100.0;           // Below this the bottle is out of the holder (zero = empty bottle, so the
-                                             // empty holder reads about -175 to -200 g): keep the baseline, send no drink
 
-// =========================================================================
+const uint8_t WOM_THRESHOLD = 10;            
+const float STILLNESS_THRESHOLD_G = 0.05;    
+const uint32_t STILLNESS_REQUIRED_MS = 5000; 
+const uint32_t MEASURE_DURATION = 10000;     
+const float NOISE_DEADBAND_G = 5.0;          
+const float EMPTY_THRESHOLD_G = 15.0;       
+const float REFILL_THRESHOLD_G = 25.0;       
+const float BOTTLE_OUT_G = -100.0;           
+                                             
+
+
 // STATE VARIABLES
-// =========================================================================
-float storedWeight = 0.0;      // Baseline weight (grams)
-float totalWaterDrunk = 0.0;   // Cumulative daily intake (mL / grams)
+
+float storedWeight = 0.0;      
+float totalWaterDrunk = 0.0;   
 volatile bool motionDetected = false;
 bool loraIsAsleep = false;
 
-// ISR triggered when MPU-6500 INT pin goes LOW
+
 void wakeUp() {
   motionDetected = true;
   detachInterrupt(digitalPinToInterrupt(mpuIntPin));
 }
 
-// =========================================================================
-// DEBUG: on-board LED codes, readable on battery without a laptop
-//   1 blink  = joining TTN        2 blinks = checking the MPU
-//   3 blinks = weighing (5 s)     4 blinks = sending the first uplink
-//   one long flash = uplink sent  fast flicker = the step just before failed
-// =========================================================================
+
 void blinkCode(uint8_t n) {
   for (uint8_t i = 0; i < n; i++) {
     digitalWrite(ledPin, HIGH); delay(200);
@@ -100,12 +87,10 @@ void longFlash() {
   digitalWrite(ledPin, LOW);
 }
 
-// =========================================================================
 // I2C HELPER FUNCTIONS (MPU-6500)
-// =========================================================================
-// Reads WHO_AM_I (0x75) and prints the I2C result. true = the MPU answers.
-bool mpuOk = false;        // last checkMPU() result (debug uplink)
-uint8_t lastMpuErr = 0xFF; // its I2C result: 0 OK, 2 no answer, 5 bus stuck, FF = not checked
+
+bool mpuOk = false;       
+uint8_t lastMpuErr = 0xFF; 
 
 bool checkMPU() {
   Wire.beginTransmission(MPU6500_ADDR);
@@ -207,17 +192,16 @@ void waitUntilBottleIsStill() {
   writeRegister(0x6B, 0x20);
 }
 
-// =========================================================================
 // WEIGHT MEASUREMENT HELPER
-// =========================================================================
-bool lastWeighOk = false; // false = the HX711 gave no reading in the last measureAverageWeight()
-uint8_t lastSamples = 0;  // readings in the last measureAverageWeight() (debug uplink)
-long lastRawAvg = 0;      // their average raw value; with the empty holder in = the zero offset
+
+bool lastWeighOk = false; 
+uint8_t lastSamples = 0;  
+long lastRawAvg = 0;      
 
 float measureAverageWeight(uint32_t durationMs) {
   scale.power_up();
-  delay(400);   // HX711 output settles ~400 ms after power-up (10 samples/s mode)
-  if (scale.wait_ready_timeout(1000)) scale.read(); // discard the first conversion; read() alone waits forever on a loose lead
+  delay(400);   
+  if (scale.wait_ready_timeout(1000)) scale.read(); 
 
   uint32_t startTime = millis();
   float sum = 0.0;
@@ -225,10 +209,10 @@ float measureAverageWeight(uint32_t durationMs) {
 
   while (millis() - startTime < durationMs) {
     if (scale.wait_ready_timeout(200)) {
-      sum += scale.get_units(1); // grams: (raw - LOADCELL_ZERO_OFFSET) / LOADCELL_COUNTS_PER_G
+      sum += scale.get_units(1); 
       count++;
     }
-    delay(150); // with the ~100 ms conversion: about 4 samples per second, as before
+    delay(150); 
   }
   scale.power_down(); // ~1.5 mA when on, < 1 uA powered down
 
@@ -276,9 +260,9 @@ void runCalibration() {
 }
 #endif
 
-// =========================================================================
+
 // RN2483A LORAWAN HELPER FUNCTIONS
-// =========================================================================
+
 
 String readLoRaLine(uint32_t timeout = 2000) {
   loraSerial.listen();
@@ -404,8 +388,7 @@ void sendLoRaHexPayload(float drunkDelta, float currentBottleWeight) {
   loraTx(1, hexPayload);
 }
 
-// Supply voltage in mV, measured against the internal 1.1 V reference (about +-10 %).
-// Stays ~3300 while the regulator has headroom; drops when the 18650 runs down.
+
 uint16_t readVccMv() {
   ADCSRA |= _BV(ADEN);                                    // ADC on (sleep may have switched it off)
   ADMUX = _BV(REFS0) | _BV(MUX3) | _BV(MUX2) | _BV(MUX1); // reference AVcc, input = 1.1 V bandgap
@@ -417,9 +400,7 @@ uint16_t readVccMv() {
   return adc ? (uint16_t)(1125300UL / adc) : 0;
 }
 
-// Debug status uplink on FPort 3 (14 bytes), decoded by project/ttn/bottle-uplink-formatter.js.
-// Supabase stores it in uplinks but ignores it: drinks are read from FPort 1 only (FPort 2 = character poll).
-//   event: 0 boot, 1 refill from empty, 2 refill, 3 drank, 4 no change, 5 load cell failed, 6 bottle out
+
 void sendDebugUplink(uint8_t event, float weight, float baseline) {
 #if DEBUG_UPLINK
   int16_t w = (int16_t)constrain(lround(weight), -32000L, 32000L);   // signed: negative weights stay visible
@@ -477,8 +458,7 @@ void sleepLoRa() {
 #if !LORA_SLEEP
   return; // radio stays idle; loraIsAsleep stays false, so loraTx() never needs wakeLoRa()
 #endif
-  // Already asleep (nothing was sent this wake-up): send nothing. Text on its UART can wake a sleeping RN2483,
-  // and the sleep command itself is then lost, so it stayed idle at ~2.8 mA (measured 4.4 vs 1.6 mA, 1 Dec 2026).
+
   if (loraIsAsleep) return;
   Serial.println(F("[LORA] Putting RN2483A to sleep..."));
   
@@ -499,9 +479,8 @@ void sleepLoRa() {
   loraIsAsleep = true;
 }
 
-// =========================================================================
 // SETUP (STEP 1 & STEP 2)
-// =========================================================================
+
 void setup() {
   Serial.begin(115200);
   pinMode(mpuIntPin, INPUT_PULLUP);
@@ -510,8 +489,8 @@ void setup() {
 
   Wire.begin();
   Wire.setClock(400000);
-  Wire.setWireTimeout(25000, true); // a stuck I2C lead gives error 5 instead of freezing the board
-  delay(1000); // gap after the bootloader's own LED flash, so the codes below are easy to count
+  Wire.setWireTimeout(25000, true); 
+  delay(1000); 
 
   Serial.println(F("\n=========================================="));
   Serial.println(F("   SMART WATER BOTTLE SYSTEM STARTING     "));
@@ -561,9 +540,9 @@ void setup() {
   sendDebugUplink(0, storedWeight, storedWeight); // FPort 3: boot status, sent even if a sensor failed
 }
 
-// =========================================================================
+
 // MAIN LOOP (STEPS 3 THROUGH 8)
-// =========================================================================
+
 void loop() {
   // 3. Go to sleep (both LoRa radio and Pro Mini)
   sleepLoRa();
@@ -576,9 +555,9 @@ void loop() {
 
   LowPower.powerDown(SLEEP_FOREVER, ADC_OFF, BOD_OFF);
 
-  // =========================================================================
+
   // 4. WAKE UP FROM MOVEMENT DETECTED BY ACCELEROMETER
-  // =========================================================================
+  
   delay(50);
   uint8_t intStatus = clearMPUInterruptStatus();
 
