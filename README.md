@@ -39,7 +39,6 @@ The frontend application built with React, TypeScript, and Vite:
   * `app/assets/` — Character mood and UI icons (`happy.png`, `neutral.png`, `sad.png`, `Target.png`).
 * **Setup & Configuration:**
   * `app/README.md` — Instructions for running and configuring the PWA.
-  * `app/appplan.md` — Application architecture and planning notes.
   * `app/migration.sql` — Initial database schema migration.
   * `app/.env.example` — Template for required environment variables.
   * `app/package.json` & `app/vite.config.ts` — Dependencies and build configuration.
@@ -60,9 +59,3 @@ Database logic, Supabase Edge Functions, and The Things Network (TTN) integratio
   * `ttn-downlink/index.ts` — Function for scheduling downlinks to TTN.
 * **TTN Payload Formatter (`backend/ttn/`):**
   * `bottle-uplink-formatter.js` — JavaScript payload decoder for bottle uplinks in The Things Network.
-
----
-
-## Additional Documentation
-
-* **`docs/main.md`** — General project documentation.
