@@ -4,16 +4,16 @@
 #include "epd1in54_V2.h"
 #include "imagedata.h"
 
-#define LORA_RX 6
-#define LORA_TX 5
+#define LORA_TX 6
+#define LORA_RX 5
 #define LORA_RESET 4
 
 #define X_POS 48
 #define Y_POS 52
-#define IMAGE_WIDTH 96
-#define IMAGE_HEIGHT 96
+#define IMAGE_WIDTH 104
+#define IMAGE_HEIGHT 143
 
-SoftwareSerial loraSerial(LORA_RX, LORA_TX);
+SoftwareSerial loraSerial(LORA_TX, LORA_RX);
 rn2xx3 lora(loraSerial);
 Epd epd;
 
@@ -42,9 +42,9 @@ void loop()
 
 void showPet()
 {
-  const unsigned char *image = NEUTRAL;
-  if (petState == 0) image = SAD;
-  if (petState == 2) image = HAPPY;
+  const unsigned char *image = dewdropNeutral;
+  if (petState == 0) image = dewdropSad;
+  if (petState == 2) image = dewdropHappy;
 
   epd.LDirInit();
   epd.Clear();
@@ -86,7 +86,7 @@ void joinTTN()
     delay(20000);
   }
   Serial.println("Joined");
-  lora.sendRawCommand("mac set adr on");
+  lora.sendRawCommand("mac set adr off");
 }
 
 void sendUplink()
