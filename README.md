@@ -28,7 +28,7 @@ Firmware and display assets for the e-paper hydration companion ("Dewdrop") and 
 
 ## 3. PWA / Backend
 
-The Progressive Web App (React + TypeScript + Vite) and Supabase backend configuration are located in the **`app/`** directory:
+The Progressive Web App (React + TypeScript + Vite) is located in the **`app/`** directory, and the Supabase and TTN backend code in the **`backend/`** directory:
 
 * **Frontend (PWA):**
   * `app/src/App.tsx` — Main application UI and logic.
@@ -40,6 +40,17 @@ The Progressive Web App (React + TypeScript + Vite) and Supabase backend configu
   * `app/migration.sql` — SQL schema and database migration script.
   * `app/src/lib/supabase.ts` — Supabase client setup.
   * `app/.env.example` — Template for required environment variables.
+* **Backend Logic (Supabase + TTN):**
+  * `backend/supabase/functions/ttn-uplink/index.ts` — Edge function called by the TTN webhook, stores every uplink in the `uplinks` table.
+  * `backend/supabase/functions/ttn-downlink/index.ts` — Edge function that queues the companion state as a downlink in TTN.
+  * `backend/sql/trg_sync_bottle_uplink.sql` — Trigger that logs a drink in `water_logs` from the bottle weight.
+  * `backend/sql/trg_sync_uplink_character.sql` — Trigger that logs the state reported by the companion in `character_logs`.
+  * `backend/sql/trg_queue_pet_state_after_drink.sql` — Trigger that raises the companion state after a drink.
+  * `backend/sql/trg_decay_pet_state_on_poll.sql` — Trigger that lowers the companion state after 20 minutes without a drink.
+  * `backend/sql/trg_send_pet_downlink.sql` — Trigger that sends a new companion state to the `ttn-downlink` edge function.
+  * `backend/sql/current_pet_state.sql` — Helper function returning the current companion state.
+  * `backend/sql/demo_reset.sql` — Function behind the dashboard reset button.
+  * `backend/ttn/bottle-uplink-formatter.js` — TTN payload formatter decoding the bottle uplink.
 * **Setup & Documentation:**
   * `app/README.md` — Instructions for running and configuring the app.
   * `app/appplan.md` — Application architecture and planning notes.
